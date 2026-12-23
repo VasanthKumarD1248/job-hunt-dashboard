@@ -81,13 +81,17 @@ a { color: inherit; text-decoration-color: var(--axis); text-underline-offset: 2
 #gate input { width: 100%; padding: 8px 10px; border: 1px solid var(--ring); border-radius: 8px; background: var(--surface-1); margin: 14px 0 8px; }
 #gate .err { color: var(--critical); font-size: 12px; min-height: 16px; }
 .hidden { display: none !important; }
-.views { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
-.views button { background: none; border: 1px solid transparent; border-radius: 6px; padding: 5px 12px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
-.views button[aria-pressed=true] { background: var(--wash); border-color: var(--ring); color: var(--ink); font-weight: 500; }
+.steps { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 12px; margin-bottom: 16px; }
+.step { border: 1px solid var(--ring); border-radius: 8px; padding: 12px; }
+.step .t { font-size: 12px; color: var(--ink-2); } .step .v { font-size: 24px; font-weight: 600; line-height: 1.2; margin: 2px 0; } .step .s { font-size: 12px; color: var(--ink-2); }
+.step .cat { margin-right: 14px; }
+tr.group td { padding-top: 16px; font-weight: 500; }
+.gap { margin-top: 12px; }
+summary { cursor: pointer; }
 .cat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; }
 .cat i { font-style: normal; width: 14px; height: 14px; border-radius: 4px; display: inline-grid; place-items: center; font-size: 9px; font-weight: 700; background: var(--axis); color: #0b0b0b; }
 .cat.better i { background: var(--good); color: #fff; } .cat.worth i { background: var(--series-1); color: #fff; } .cat.risky i { background: var(--warning); }
-@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .row2 { grid-template-columns: 1fr; } .hide-sm { display: none; } }
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .row2, .steps { grid-template-columns: 1fr; } .hide-sm { display: none; } }
 </style>
 </head>
 <body class="viz-root">
@@ -117,19 +121,22 @@ a { color: inherit; text-decoration-color: var(--axis); text-underline-offset: 2
   </section>
 
   <section class="card">
-    <h2>Jobs</h2>
-    <p class="meta" id="flow"></p>
-    <div class="views" id="views"></div>
-    <div class="filters">
-      <input id="q" type="search" placeholder="Search company or role" aria-label="Search">
-      <select id="fCat" aria-label="Chance"><option value="">All chances</option><option>Better chance</option><option>Worth trying</option><option>Risky</option></select>
-      <select id="fCountry" aria-label="Country"><option value="">All countries</option></select>
-    </div>
+    <h2>Job pool</h2>
+    <div class="steps" id="steps"></div>
     <table>
-      <thead><tr><th>#</th><th>Job</th><th>Score</th><th>Chance</th><th>Status</th><th class="hide-sm">Date</th></tr></thead>
+      <thead><tr><th>Apply later</th><th>Score</th><th>When</th></tr></thead>
+      <tbody id="later"></tbody>
+    </table>
+    <p class="meta">Click a job to see why it was picked.</p>
+  </section>
+
+  <section class="card gap">
+    <h2>My applications</h2>
+    <div class="filters"><input id="q" type="search" placeholder="Search company or role" aria-label="Search"></div>
+    <table>
+      <thead><tr><th>Job</th><th>Status</th><th>Applied</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
-    <p class="meta" id="count"></p>
   </section>
 </main>
 <div id="tip" role="status"></div>
@@ -202,7 +209,8 @@ function render() {
     ["Applied", sent.length], ["Heard back", replied.length], ["Interview", interviews.length],
   ]);
   todo(apps);
-  jobs(apps);
+  pool();
+  applications(apps);
 }
 
 function tiles(items) {
@@ -267,73 +275,59 @@ function todo(apps) {
     const t = el("span"); const c = a.url ? el("a", null, a.company) : el("span", null, a.company); if (a.url) { c.href = a.url; c.target = "_blank"; c.rel = "noopener noreferrer"; }
     t.append(c, el("span", "role", " · " + (a.role || "").slice(0, 34))); li.append(t); ul.append(li);
   }
-  if (items.length > 6) ul.append(el("li", "empty", "+" + (items.length - 6) + " more in the table"));
+  if (items.length > 6) ul.append(el("li", "empty", "+" + (items.length - 6) + " more under My applications"));
 }
 
-// ---------- one table for every job ----------
+// ---------- job pool: searched, sorted by chance, apply later ----------
 const CAT = { "Better chance": ["better", "✓"], "Worth trying": ["worth", "•"], "Risky": ["risky", "!"] };
-const TODO = ["queued", "preparing", "tailored", "ready", "held"];
-const VIEWS = {
-  todo: ["To apply", (r) => TODO.includes(r.status)],
-  saved: ["Saved for later", (r) => r.stage === "Saved for later"],
-  applied: ["Applied", (r) => !!r.applied_on],
-  all: ["All jobs found", () => true],
-};
-let vw = "todo", openId = null;
-
-function merged(apps) {
-  const m = new Map((DATA.pool || []).map((p) => [p.id, { ...p, role: p.title }]));
-  for (const a of apps) { const p = m.get(a.id) || {}; m.set(a.id, { ...p, ...a, score: a.score ?? p.score ?? null, found_on: p.found_on || a.found_on }); }
-  return [...m.values()];
+let openId = null;
+function chance(name, n) { const s = el("span", "cat " + CAT[name][0]); s.append(el("i", null, CAT[name][1]), document.createTextNode(name + (n == null ? "" : " " + n))); return s; }
+function jobCell(r, role) {
+  const c = el("td"), link = /^https?:/.test(r.url || ""), a = el(link ? "a" : "span", null, r.company || "");
+  if (link) { a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  c.append(a, el("div", "role", role || "")); return c;
 }
-function catOf(r) {
-  if (r.category) return CAT[r.category] ? r.category : "";
-  if (r.score == null) return "";
-  return r.score >= 70 && !(r.years > 2) ? "Better chance" : r.score >= 60 ? "Worth trying" : r.score >= 50 ? "Risky" : "";
-}
-function statusOf(r) {
-  if (r.status && !(r.status === "skipped" && r.stage)) return STATUS[r.status] || ["mute", "", r.status];
-  return ["mute", "", { "Saved for later": "Saved", "Low score": "Low match" }[r.stage] || r.stage || ""];
+function expand(tr, tb, id, lines) {
+  tr.style.cursor = "pointer"; tr.onclick = (e) => { if (e.target.tagName === "A") return; openId = openId === id ? null : id; render(); };
+  tb.append(tr);
+  if (openId !== id) return;
+  const dt = el("tr", "detail"), td = el("td"); td.colSpan = 3;
+  const txt = lines.filter(Boolean); (txt.length ? txt : ["No notes."]).forEach((x) => td.append(el("div", null, x))); dt.append(td); tb.append(dt);
 }
 
-function jobs(apps) {
-  const all = merged(apps), last = (DATA.pool || []).map((r) => r.found_on).sort().pop();
-  const day = all.filter((r) => r.stage && r.found_on === last), rel = day.filter((r) => r.stage !== "Filtered out");
-  $("flow").textContent = last ? `Last search, ${fmt(last)}: ${day.length} found, ${rel.length} fit your role and experience, ${rel.filter((r) => catOf(r) && r.stage !== "Dropped").length} worth applying.` : "";
-  const nav = $("views"); nav.replaceChildren();
-  for (const [k, [name, test]] of Object.entries(VIEWS)) {
-    const b = el("button", null, `${name} (${all.filter(test).length})`); b.type = "button"; b.setAttribute("aria-pressed", String(k === vw));
-    b.onclick = () => { vw = k; openId = null; jobs(apps); }; nav.append(b);
-  }
-  const fc = $("fCountry"), cur = fc.value; fc.replaceChildren(el("option", null, "All countries")); fc.firstChild.value = "";
-  for (const v of [...new Set(all.map((r) => r.country).filter(Boolean))].sort()) { const o = el("option", null, { IE: "Ireland", IN: "India", AE: "UAE" }[v] || v); o.value = v; fc.append(o); } fc.value = cur;
-  const q = $("q").value.toLowerCase(), c = $("fCat").value;
-  const rows = all.filter((r) => VIEWS[vw][1](r) && (!c || catOf(r) === c) && (!cur || r.country === cur) && (!q || ((r.company || "") + " " + (r.role || "")).toLowerCase().includes(q)));
-  const group = (r) => r.score == null ? 3 : !catOf(r) ? 2 : catOf(r) === "Risky" ? 1 : 0;
-  if (vw === "applied") rows.sort((a, b) => b.applied_on.localeCompare(a.applied_on) || (b.score || 0) - (a.score || 0));
-  else rows.sort((a, b) => group(a) - group(b) || (b.rank_score ?? b.score ?? 0) - (a.rank_score ?? a.score ?? 0));
-  const tb = $("rows"); tb.replaceChildren();
-  rows.forEach((r, i) => {
-    const tr = el("tr"), c1 = el("td"), link = /^https?:/.test(r.url || ""), a = el(link ? "a" : "span", null, r.company || "Company not read");
-    if (link) { a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
-    c1.append(a, el("div", "role", r.role || ""));
-    const c2 = el("td"), k = catOf(r); if (k) { const s = el("span", "cat " + CAT[k][0]); s.append(el("i", null, CAT[k][1]), document.createTextNode(k)); c2.append(s); }
-    const [cls, icon, label] = statusOf(r), st = el("span", "st " + cls), c3 = el("td"); if (cls !== "mute") st.append(el("i", null, icon)); st.append(document.createTextNode(label)); c3.append(st);
-    tr.append(el("td", "num", String(i + 1)), c1, el("td", "num", r.score ?? ""), c2, c3, el("td", "num hide-sm", fmt(r.applied_on || r.found_on)));
-    tr.style.cursor = "pointer"; tr.onclick = (e) => { if (e.target.tagName === "A") return; openId = openId === r.id ? null : r.id; jobs(apps); };
-    tb.append(tr);
-    if (openId === r.id) {
-      const dt = el("tr", "detail"), td = el("td"); td.colSpan = 6;
-      const put = (x) => x && td.append(el("div", null, x));
-      put(r.why); put(r.stage_note && r.stage + ": " + r.stage_note); put((r.missing || []).length ? "Not on your resume: " + r.missing.join(", ") : "");
-      put([r.location, r.years && "asks for " + r.years + "+ years", r.follow_up_on && "follow up " + fmt(r.follow_up_on), r.contact_name && "contact " + r.contact_name].filter(Boolean).join(" · "));
-      put(!r.why && r.notes); if (!td.childNodes.length) put("No details."); dt.append(td); tb.append(dt);
+function pool() {
+  const all = DATA.pool || [], last = all.map((r) => r.found_on).sort().pop(), day = all.filter((r) => r.found_on === last);
+  const later = all.filter((r) => r.stage === "Saved for later"), good = day.filter((r) => CAT[r.category] && ["Saved for later", "In batch", "Applied"].includes(r.stage));
+  const box = $("steps"); box.replaceChildren();
+  const step = (t, v, s) => { const c = el("div", "step"), x = el("div", "s"); x.append(...s); c.append(el("div", "t", t), el("div", "v", String(v)), x); box.append(c); };
+  step("1. Searched" + (last ? ", " + fmt(last) : ""), day.length, ["jobs found"]);
+  step("2. Good enough to apply", good.length, Object.keys(CAT).map((k) => chance(k, good.filter((r) => r.category === k).length)));
+  step("3. Apply later", later.length, ["not applied yet, done first in the next run"]);
+  const tb = $("later"); tb.replaceChildren();
+  for (const k of Object.keys(CAT)) {
+    const g = later.filter((r) => r.category === k).sort((a, b) => (b.stage_note === "Next batch") - (a.stage_note === "Next batch") || (b.rank_score || 0) - (a.rank_score || 0)); if (!g.length) continue;
+    const h = el("tr", "group"), td = el("td"); td.colSpan = 3; td.append(chance(k, g.length)); h.append(td); tb.append(h);
+    for (const r of g) {
+      const tr = el("tr"); tr.append(jobCell(r, r.title), el("td", "num", r.score ?? ""), el("td", "num", r.stage_note || ""));
+      expand(tr, tb, "p" + r.id, [r.why, (r.missing || []).length && "Not on your resume: " + r.missing.join(", "), [r.location, r.years && "asks for " + r.years + "+ years"].filter(Boolean).join(" · ")]);
     }
-  });
-  if (!rows.length) { const tr = el("tr"), td = el("td", "role", "Nothing here right now."); td.colSpan = 6; tr.append(td); tb.append(tr); }
-  $("count").textContent = "Click a job to see why it got its score.";
+  }
+  if (!later.length) { const tr = el("tr"), td = el("td", "role", "No saved jobs. The next search fills this list."); td.colSpan = 3; tr.append(td); tb.append(tr); }
 }
-["q", "fCat", "fCountry"].forEach((id) => $(id).addEventListener("input", () => DATA && render()));
+
+function applications(apps) {
+  const q = $("q").value.toLowerCase(), wait = (a) => ["ready", "held"].includes(a.status) ? 0 : a.applied_on ? 2 : 1;
+  const rows = apps.filter((a) => a.status !== "skipped" && ((a.company || "") + " " + (a.role || "")).toLowerCase().includes(q))
+    .sort((a, b) => wait(a) - wait(b) || (b.applied_on || "").localeCompare(a.applied_on || ""));
+  const tb = $("rows"); tb.replaceChildren();
+  for (const a of rows) {
+    const [cls, icon, label] = STATUS[a.status] || ["mute", "", a.status], st = el("span", "st " + cls), c = el("td"), tr = el("tr");
+    if (cls !== "mute") st.append(el("i", null, icon)); st.append(document.createTextNode(label)); c.append(st);
+    tr.append(jobCell(a, a.role), c, el("td", "num", fmt(a.applied_on)));
+    expand(tr, tb, "a" + a.id, [a.notes, [a.location, a.follow_up_on && "follow up " + fmt(a.follow_up_on), a.contact_name && "contact " + a.contact_name].filter(Boolean).join(" · ")]);
+  }
+}
+$("q").addEventListener("input", () => DATA && render());
 
 function tip(ev, value, label) { const t = $("tip"); t.replaceChildren(el("b", null, value), el("span", null, label)); t.style.display = "block";
   t.style.left = Math.min(ev.clientX + 12, innerWidth - t.offsetWidth - 8) + "px"; t.style.top = (ev.clientY - t.offsetHeight - 10) + "px"; }
