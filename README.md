@@ -1,6 +1,6 @@
 # Job search dashboard
 
-A small, private dashboard for tracking job applications.
+A small, private dashboard for tracking job applications and the pool of jobs behind them: found, related, worth applying, picked for the day, saved for later.
 
 - `index.html` is a static page served by GitHub Pages. It contains **no data**.
 - Data lives in Supabase. The tables have row-level security turned on and no public policies, so the public anon key can't read them.

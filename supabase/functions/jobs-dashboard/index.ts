@@ -35,6 +35,22 @@ function safeEq(a: string, b: string) {
 
 const COLS = ["id", "company", "role", "location", "country", "family", "tier", "score", "status", "source", "channel", "url",
   "applied_on", "follow_up_on", "found_on", "status_changed_on", "contact_name", "outreach_drafted_on", "outreach_count", "notes"];
+const POOL = ["id", "company", "title", "location", "country", "family", "source", "url", "found_on", "years", "score", "ats", "hm", "rank_score",
+  "category", "stage", "stage_note", "why", "flags", "missing", "batch_on", "carried"];
+
+// The API returns at most 1000 rows per call, so read the pool in pages (newest first, last 45 days)
+async function readPool() {
+  const since = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
+  const out: unknown[] = [];
+  for (let i = 0; i < 6; i++) {
+    const { data, error } = await db.from("jh_pool").select(POOL.join(",")).gte("found_on", since)
+      .order("found_on", { ascending: false }).order("id").range(i * 1000, i * 1000 + 999);
+    if (error) return null;
+    out.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  return out;
+}
 
 Deno.serve(async (req) => {
   const h = { ...cors(req.headers.get("origin")), "Content-Type": "application/json", "Cache-Control": "no-store" };
@@ -48,12 +64,13 @@ Deno.serve(async (req) => {
 
   if (req.method === "GET") {
     if (!m.read_hash || !safeEq(hash, m.read_hash)) return json({ error: "unauthorized" }, 401);
-    const [apps, runs] = await Promise.all([
+    const [apps, runs, pool] = await Promise.all([
       db.from("jh_applications").select(COLS.join(",")).order("applied_on", { ascending: false, nullsFirst: false }),
       db.from("jh_runs").select("*").order("day"),
+      readPool(),
     ]);
-    if (apps.error || runs.error) return json({ error: "db" }, 500);
-    return json({ applications: apps.data, runs: runs.data, synced_at: m.synced_at ?? null, mode: m.mode ?? "shadow" });
+    if (apps.error || runs.error || !pool) return json({ error: "db" }, 500);
+    return json({ applications: apps.data, runs: runs.data, pool, synced_at: m.synced_at ?? null, mode: m.mode ?? "shadow" });
   }
 
   if (req.method === "POST") {
@@ -68,8 +85,18 @@ Deno.serve(async (req) => {
     if (ids.length) await db.from("jh_applications").delete().not("id", "in", `(${ids.map((i) => `"${i.replace(/"/g, "")}"`).join(",")})`);
     if (Array.isArray(body.runs) && body.runs.length) await db.from("jh_runs").upsert(body.runs.slice(0, 2000), { onConflict: "day" });
     const now = new Date().toISOString();
+    let pooled = 0;
+    if (Array.isArray(body.pool)) {
+      const pr = body.pool.slice(0, 6000).map((a: Record<string, unknown>) =>
+        ({ ...Object.fromEntries(POOL.map((c) => [c, a[c] ?? null])), updated_at: now })).filter((r: Record<string, unknown>) => r.id);
+      for (let i = 0; i < pr.length; i += 500) {
+        const p = await db.from("jh_pool").upsert(pr.slice(i, i + 500), { onConflict: "id" });
+        if (p.error) return json({ error: p.error.message }, 500);
+      }
+      pooled = pr.length;
+    }
     await db.from("jh_meta").upsert([{ k: "synced_at", v: now }, { k: "mode", v: String(body.mode ?? "shadow") }], { onConflict: "k" });
-    return json({ ok: true, applications: rows.length, synced_at: now });
+    return json({ ok: true, applications: rows.length, pool: pooled, synced_at: now });
   }
   return json({ error: "method" }, 405);
 });
