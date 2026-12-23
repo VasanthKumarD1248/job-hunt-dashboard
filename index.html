@@ -81,28 +81,13 @@ a { color: inherit; text-decoration-color: var(--axis); text-underline-offset: 2
 #gate input { width: 100%; padding: 8px 10px; border: 1px solid var(--ring); border-radius: 8px; background: var(--surface-1); margin: 14px 0 8px; }
 #gate .err { color: var(--critical); font-size: 12px; min-height: 16px; }
 .hidden { display: none !important; }
-nav.tabs { display: flex; gap: 4px; border: 1px solid var(--ring); border-radius: 8px; padding: 2px; }
-nav.tabs button { background: none; border: 0; border-radius: 6px; padding: 4px 12px; font-size: 12px; color: var(--ink-2); cursor: pointer; }
-nav.tabs button[aria-selected=true] { background: var(--surface-1); color: var(--ink); box-shadow: 0 0 0 1px var(--ring); font-weight: 500; }
-.flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 12px; }
-.flow button { text-align: left; cursor: pointer; font: inherit; color: inherit; }
-.flow button:hover { background: var(--wash); }
-.flow button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--series-1); }
-.flow .v { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
-.flow .l { font-size: 12px; margin-top: 4px; }
-.flow .s { color: var(--ink-2); font-size: 11px; margin-top: 2px; }
-.pool2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; align-items: start; }
+.views { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+.views button { background: none; border: 1px solid transparent; border-radius: 6px; padding: 5px 12px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.views button[aria-pressed=true] { background: var(--wash); border-color: var(--ring); color: var(--ink); font-weight: 500; }
 .cat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; }
 .cat i { font-style: normal; width: 14px; height: 14px; border-radius: 4px; display: inline-grid; place-items: center; font-size: 9px; font-weight: 700; background: var(--axis); color: #0b0b0b; }
 .cat.better i { background: var(--good); color: #fff; } .cat.worth i { background: var(--series-1); color: #fff; } .cat.risky i { background: var(--warning); }
-.reason { display: grid; grid-template-columns: 170px 1fr 30px; align-items: center; gap: 8px; margin: 7px 0; font-size: 12px; }
-.reason .track { height: 10px; } .reason .fill { height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; background: var(--axis); }
-.reason .fill.better { background: var(--good); } .reason .fill.worth { background: var(--series-1); } .reason .fill.risky { background: var(--warning); }
-.reason .n { text-align: right; font-variant-numeric: tabular-nums; }
-.why { color: var(--ink-2); font-size: 12px; max-width: 420px; }
-.tag { font-size: 11px; color: var(--ink-2); border: 1px solid var(--ring); border-radius: 4px; padding: 0 5px; margin-left: 6px; white-space: nowrap; }
-tr.detail ul { margin: 4px 0 8px; padding-left: 18px; }
-@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .row2, .pool2 { grid-template-columns: 1fr; } .flow { grid-template-columns: repeat(2, 1fr); } .hide-sm { display: none; } }
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .row2 { grid-template-columns: 1fr; } .hide-sm { display: none; } }
 </style>
 </head>
 <body class="viz-root">
@@ -116,7 +101,6 @@ tr.detail ul { margin: 4px 0 8px; padding-left: 18px; }
 <main id="app" class="hidden">
   <header>
     <h1>Job search</h1>
-    <nav class="tabs" role="tablist"><button role="tab" id="tabPool" aria-selected="true">Job pool</button><button role="tab" id="tabApps" aria-selected="false">Applications</button></nav>
     <span class="chip" id="mode"></span>
     <span class="meta" id="synced"></span>
     <span class="spacer"></span>
@@ -124,22 +108,6 @@ tr.detail ul { margin: 4px 0 8px; padding-left: 18px; }
     <button class="btn" id="lock">Lock</button>
   </header>
 
-  <div id="viewPool">
-  <div class="filters"><select id="pDay" aria-label="Day"></select>
-    <input id="pq" type="search" placeholder="Search company or role" aria-label="Search the pool">
-    <select id="pCat" aria-label="Category"><option value="">All categories</option><option>Better chance</option><option>Worth trying</option><option>Risky</option><option>Not a match</option></select>
-    <select id="pCountry" aria-label="Country"><option value="">All countries</option><option value="IE">Ireland</option><option value="IN">India</option><option value="AE">UAE</option></select></div>
-  <section class="flow" id="flow"></section>
-  <section class="pool2">
-    <div class="card"><h2>Chances, for the jobs worth applying to</h2><div id="cats"></div></div>
-    <div class="card"><h2>Why jobs were filtered out</h2><div id="reasons"></div></div>
-  </section>
-  <section class="card"><h2 id="poolTitle"></h2>
-    <table><thead><tr><th>Rank</th><th>Job</th><th>Score</th><th>Category</th><th class="hide-sm">Why</th><th class="hide-sm">Years asked</th><th>What happened</th></tr></thead><tbody id="poolRows"></tbody></table>
-    <p class="meta" id="poolCount"></p></section>
-  </div>
-
-  <div id="viewApps" class="hidden">
   <section class="tiles" id="tiles"></section>
 
   <section class="row2">
@@ -149,24 +117,20 @@ tr.detail ul { margin: 4px 0 8px; padding-left: 18px; }
   </section>
 
   <section class="card">
-    <h2>All applications</h2>
+    <h2>Jobs</h2>
+    <p class="meta" id="flow"></p>
+    <div class="views" id="views"></div>
     <div class="filters">
       <input id="q" type="search" placeholder="Search company or role" aria-label="Search">
-      <select id="fStatus" aria-label="Status"><option value="">All statuses</option></select>
-      <select id="fFamily" aria-label="Role family"><option value="">All roles</option></select>
+      <select id="fCat" aria-label="Chance"><option value="">All chances</option><option>Better chance</option><option>Worth trying</option><option>Risky</option></select>
       <select id="fCountry" aria-label="Country"><option value="">All countries</option></select>
     </div>
     <table>
-      <thead><tr>
-        <th data-k="company">Company</th><th data-k="status">Status</th><th data-k="tier" class="hide-sm">Tier</th>
-        <th data-k="score" class="hide-sm">Score</th><th data-k="location" class="hide-sm">Location</th>
-        <th data-k="applied_on">Applied</th><th data-k="days">Days</th>
-      </tr></thead>
+      <thead><tr><th>#</th><th>Job</th><th>Score</th><th>Chance</th><th>Status</th><th class="hide-sm">Date</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <p class="meta" id="count"></p>
   </section>
-  </div>
 </main>
 <div id="tip" role="status"></div>
 
@@ -189,7 +153,7 @@ const STATUS = {
   rejected: ["bad", "×", "Rejected"], ghosted: ["bad", "–", "No reply"], skipped: ["mute", "", "Skipped"],
   queued: ["mute", "", "Queued"], preparing: ["mute", "", "Preparing"], tailored: ["mute", "", "Tailored"],
 };
-let DATA = null, sortK = "applied_on", sortDir = -1, openId = null;
+let DATA = null;
 
 // key from #k=... once, then stored on this device only
 (function () {
@@ -238,88 +202,8 @@ function render() {
     ["Applied", sent.length], ["Heard back", replied.length], ["Interview", interviews.length],
   ]);
   todo(apps);
-  filters(apps);
-  table(apps);
-  poolView();
+  jobs(apps);
 }
-
-// ---------- job pool ----------
-const CAT = { "Better chance": ["better", "✓"], "Worth trying": ["worth", "•"], "Risky": ["risky", "!"], "Not a match": ["", "–"] };
-const FLOW = {
-  found: ["Found", "new jobs that day", (r, D) => r.found_on === D],
-  related: ["Related to you", "right role, level and years", (r, D) => r.found_on === D && r.stage !== "Filtered out"],
-  worth: ["Worth applying", "scored 50 or more", (r, D) => (r.found_on === D && good(r)) || (r.batch_on === D && r.carried)],
-  batch: ["Batch for the day", "resume made, ready for you", (r, D) => r.batch_on === D],
-  saved: ["Saved for later", "from every day, still open to pick", (r) => r.stage === "Saved for later"],
-};
-let step = "worth", openPool = null;
-const good = (r) => r.score != null && r.category !== "Not a match" && r.stage !== "Dropped" && r.stage !== "Filtered out";
-const reasonOf = (r) => { const s = r.stage_note || ""; return /years/.test(s) ? "Asks for too many years" : /senior/i.test(s) ? "Title too senior" : /target role|trade/.test(s) ? "Different kind of job"
-  : /applied|tracker|cooldown|twice|same job/i.test(s) ? "Repeat, or applied there recently" : /needs|eligib/i.test(s) ? "Language or work permit" : "Other"; };
-const kindOf = { better: "Better chance", worth: "Worth trying", risky: "Risky" };
-
-function poolView() {
-  const pool = DATA.pool || [], days = [...new Set(pool.flatMap((r) => [r.found_on, r.batch_on]).filter(Boolean))].sort().reverse();
-  const sel = $("pDay"), cur = sel.value; sel.replaceChildren();
-  days.forEach((x) => { const o = el("option", null, d(x).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })); o.value = x; sel.append(o); });
-  if (days.includes(cur)) sel.value = cur;
-  const D = sel.value, fl = $("flow"); fl.replaceChildren();
-  for (const [k, [name, sub, test]] of Object.entries(FLOW)) {
-    const n = pool.filter((r) => test(r, D)), b = el("button", "card"); b.type = "button"; b.setAttribute("aria-pressed", String(k === step));
-    const extra = k === "batch" ? n.filter((r) => r.stage === "Applied").length + " applied" + (n.some((r) => r.carried) ? ", " + n.filter((r) => r.carried).length + " from earlier days" : "") : sub;
-    b.append(el("div", "v", String(n.length)), el("div", "l", name), el("div", "s", extra));
-    b.onclick = () => { step = k; openPool = null; poolView(); }; fl.append(b);
-  }
-  const worth = pool.filter((r) => FLOW.worth[2](r, D));
-  bars("cats", Object.entries(kindOf).map(([c, name]) => [name, worth.filter((r) => r.category === name).length, c]), "Nothing scored yet for this day.");
-  const out = {}; pool.filter((r) => r.found_on === D && r.stage === "Filtered out").forEach((r) => { const k = reasonOf(r); out[k] = (out[k] || 0) + 1; });
-  bars("reasons", Object.entries(out).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, n, ""]), "Nothing filtered out.");
-  poolTable(pool.filter((r) => FLOW[step][2](r, D)), D);
-}
-
-function bars(id, items, none) {
-  const box = $(id); box.replaceChildren();
-  const max = Math.max(1, ...items.map((x) => x[1]));
-  if (!items.some((x) => x[1])) { box.append(el("p", "meta", none)); return; }
-  for (const [name, n, cls] of items) {
-    const row = el("div", "reason"), tr = el("div", "track"), f = el("div", "fill " + cls); f.style.width = n ? (100 * n / max) + "%" : 0; if (!n) f.style.minWidth = 0;
-    let label = el("span", null, name); if (cls) { label = el("span", "cat " + cls); label.append(el("i", null, CAT[name][1]), document.createTextNode(name)); }
-    tr.append(f); row.append(label, tr, el("span", "n", String(n))); box.append(row);
-  }
-}
-
-function poolTable(rows, D) {
-  const q = $("pq").value.toLowerCase(), fc = $("pCat").value, fl = $("pCountry").value;
-  rows = rows.filter((r) => (!fc || r.category === fc) && (!fl || r.country === fl) && (!q || ((r.company || "") + " " + r.title).toLowerCase().includes(q)));
-  const risk = (r) => r.score == null ? 2 : r.category === "Not a match" ? 1.5 : r.category === "Risky" ? 1 : 0;
-  rows.sort((a, b) => risk(a) - risk(b) || (b.rank_score || 0) - (a.rank_score || 0) || (a.company || "").localeCompare(b.company || ""));
-  $("poolTitle").textContent = FLOW[step][0] + ", ranked";
-  const tb = $("poolRows"); tb.replaceChildren(); let rank = 0;
-  for (const r of rows) {
-    const tr = el("tr"), c = el("td"), a = el(r.url ? "a" : "span", null, r.company || "Company not read");
-    if (r.url && /^https:/.test(r.url)) { a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
-    c.append(a); if (r.carried || (step === "saved" && r.found_on !== D)) c.append(el("span", "tag", "found " + fmt(r.found_on)));
-    c.append(el("div", "role", r.title + (r.location ? " · " + r.location.split(",")[0] : "")));
-    const cat = el("td"); if (r.category) { const s = el("span", "cat " + CAT[r.category][0]); s.append(el("i", null, CAT[r.category][1]), document.createTextNode(r.category)); cat.append(s); }
-    const what = el("td"); what.append(el("div", null, r.stage)); if (r.stage_note) what.append(el("div", "role", r.stage_note.slice(0, 90)));
-    const why = el("td", "hide-sm"); why.append(el("div", "why", r.why || ""));
-    tr.append(el("td", "num", r.score == null || r.category === "Not a match" ? "" : String(++rank)), c, el("td", "num", r.score ?? ""), cat, why, el("td", "num hide-sm", r.years ? r.years + "+" : ""), what);
-    tr.style.cursor = "pointer"; tr.onclick = (e) => { if (e.target.tagName === "A") return; openPool = openPool === r.id ? null : r.id; poolView(); };
-    tb.append(tr);
-    if (openPool === r.id) {
-      const dt = el("tr", "detail"), td = el("td"); td.colSpan = 7;
-      if (r.score != null) td.append(el("div", null, `Resume match ${r.ats}/50, hiring manager view ${r.hm}/50. With location and role bonus, it ranks on ${r.rank_score}.`));
-      if ((r.flags || []).length) { const ul = el("ul"); r.flags.forEach((x) => ul.append(el("li", null, x))); td.append(el("div", null, "Main concerns:"), ul); }
-      if ((r.missing || []).length) td.append(el("div", null, "Not on your resume: " + r.missing.join(", ")));
-      td.append(el("div", null, `Found ${fmt(r.found_on)} on ${r.source}` + (r.batch_on ? `, picked ${fmt(r.batch_on)}` : ""))); dt.append(td); tb.append(dt);
-    }
-  }
-  $("poolCount").textContent = rows.length + " jobs. Click a row for the details.";
-}
-["pDay", "pq", "pCat", "pCountry"].forEach((id) => $(id).addEventListener("input", () => DATA && poolView()));
-function view(v) { const p = v !== "apps"; $("viewPool").classList.toggle("hidden", !p); $("viewApps").classList.toggle("hidden", p);
-  $("tabPool").setAttribute("aria-selected", String(p)); $("tabApps").setAttribute("aria-selected", String(!p)); try { localStorage.setItem("jobdash.view", p ? "pool" : "apps"); } catch (e) {} }
-$("tabPool").onclick = () => view("pool"); $("tabApps").onclick = () => view("apps"); view(localStorage.getItem("jobdash.view"));
 
 function tiles(items) {
   const t = $("tiles"); t.replaceChildren();
@@ -386,44 +270,70 @@ function todo(apps) {
   if (items.length > 6) ul.append(el("li", "empty", "+" + (items.length - 6) + " more in the table"));
 }
 
-function filters(apps) {
-  const fill = (id, vals, label) => { const s = $(id), cur = s.value; s.replaceChildren(el("option", null, label)); s.firstChild.value = "";
-    for (const v of [...new Set(vals.filter(Boolean))].sort()) { const o = el("option", null, (STATUS[v] || [, , v])[2] || v); o.value = v; s.append(o); } s.value = cur; };
-  fill("fStatus", apps.map((a) => a.status), "All statuses");
-  fill("fFamily", apps.map((a) => a.family), "All roles");
-  fill("fCountry", apps.map((a) => a.country), "All countries");
+// ---------- one table for every job ----------
+const CAT = { "Better chance": ["better", "✓"], "Worth trying": ["worth", "•"], "Risky": ["risky", "!"] };
+const TODO = ["queued", "preparing", "tailored", "ready", "held"];
+const VIEWS = {
+  todo: ["To apply", (r) => TODO.includes(r.status)],
+  saved: ["Saved for later", (r) => r.stage === "Saved for later"],
+  applied: ["Applied", (r) => !!r.applied_on],
+  all: ["All jobs found", () => true],
+};
+let vw = "todo", openId = null;
+
+function merged(apps) {
+  const m = new Map((DATA.pool || []).map((p) => [p.id, { ...p, role: p.title }]));
+  for (const a of apps) { const p = m.get(a.id) || {}; m.set(a.id, { ...p, ...a, score: a.score ?? p.score ?? null, found_on: p.found_on || a.found_on }); }
+  return [...m.values()];
+}
+function catOf(r) {
+  if (r.category) return CAT[r.category] ? r.category : "";
+  if (r.score == null) return "";
+  return r.score >= 70 && !(r.years > 2) ? "Better chance" : r.score >= 60 ? "Worth trying" : r.score >= 50 ? "Risky" : "";
+}
+function statusOf(r) {
+  if (r.status && !(r.status === "skipped" && r.stage)) return STATUS[r.status] || ["mute", "", r.status];
+  return ["mute", "", { "Saved for later": "Saved", "Low score": "Low match" }[r.stage] || r.stage || ""];
 }
 
-function table(apps) {
-  const q = $("q").value.toLowerCase(), fs = $("fStatus").value, ff = $("fFamily").value, fc = $("fCountry").value;
-  let rows = apps.filter((a) => (!fs || a.status === fs) && (!ff || a.family === ff) && (!fc || a.country === fc)
-    && (!q || ((a.company || "") + " " + (a.role || "")).toLowerCase().includes(q)));
-  rows.sort((a, b) => { const x = a[sortK] ?? "", y = b[sortK] ?? ""; return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
-  const tb = $("rows"); tb.replaceChildren();
-  for (const a of rows) {
-    const tr = el("tr");
-    const c1 = el("td"); const name = a.url ? el("a", null, a.company) : el("span", null, a.company);
-    if (a.url) { name.href = a.url; name.target = "_blank"; name.rel = "noopener noreferrer"; }
-    c1.append(name, el("div", "role", a.role || ""));
-    const [cls, icon, label] = STATUS[a.status] || ["mute", "", a.status];
-    const st = el("span", "st " + cls); st.append(el("i", null, icon), document.createTextNode(label));
-    const c2 = el("td"); c2.append(st);
-    tr.append(c1, c2, el("td", "num hide-sm", a.tier || ""), el("td", "num hide-sm", a.score ?? ""), el("td", "num hide-sm", a.location || ""),
-      el("td", "num", fmt(a.applied_on)), el("td", "num", a.days ?? ""));
-    tr.style.cursor = "pointer";
-    tr.onclick = (e) => { if (e.target.tagName === "A") return; openId = openId === a.id ? null : a.id; table(apps); };
-    tb.append(tr);
-    if (openId === a.id) {
-      const dt = el("tr", "detail"); const td = el("td"); td.colSpan = 7;
-      const bits = [a.notes, a.contact_name && "Contact: " + a.contact_name, a.channel && "Applied via " + a.channel,
-        a.follow_up_on && "Follow-up " + fmt(a.follow_up_on), a.status_changed_on && "Status changed " + fmt(a.status_changed_on)].filter(Boolean);
-      td.textContent = bits.join(" · ") || "No notes."; dt.append(td); tb.append(dt);
-    }
+function jobs(apps) {
+  const all = merged(apps), last = (DATA.pool || []).map((r) => r.found_on).sort().pop();
+  const day = all.filter((r) => r.stage && r.found_on === last), rel = day.filter((r) => r.stage !== "Filtered out");
+  $("flow").textContent = last ? `Last search, ${fmt(last)}: ${day.length} found, ${rel.length} fit your role and experience, ${rel.filter((r) => catOf(r) && r.stage !== "Dropped").length} worth applying.` : "";
+  const nav = $("views"); nav.replaceChildren();
+  for (const [k, [name, test]] of Object.entries(VIEWS)) {
+    const b = el("button", null, `${name} (${all.filter(test).length})`); b.type = "button"; b.setAttribute("aria-pressed", String(k === vw));
+    b.onclick = () => { vw = k; openId = null; jobs(apps); }; nav.append(b);
   }
-  $("count").textContent = rows.length + " of " + apps.length + " shown";
+  const fc = $("fCountry"), cur = fc.value; fc.replaceChildren(el("option", null, "All countries")); fc.firstChild.value = "";
+  for (const v of [...new Set(all.map((r) => r.country).filter(Boolean))].sort()) { const o = el("option", null, { IE: "Ireland", IN: "India", AE: "UAE" }[v] || v); o.value = v; fc.append(o); } fc.value = cur;
+  const q = $("q").value.toLowerCase(), c = $("fCat").value;
+  const rows = all.filter((r) => VIEWS[vw][1](r) && (!c || catOf(r) === c) && (!cur || r.country === cur) && (!q || ((r.company || "") + " " + (r.role || "")).toLowerCase().includes(q)));
+  const group = (r) => r.score == null ? 3 : !catOf(r) ? 2 : catOf(r) === "Risky" ? 1 : 0;
+  if (vw === "applied") rows.sort((a, b) => b.applied_on.localeCompare(a.applied_on) || (b.score || 0) - (a.score || 0));
+  else rows.sort((a, b) => group(a) - group(b) || (b.rank_score ?? b.score ?? 0) - (a.rank_score ?? a.score ?? 0));
+  const tb = $("rows"); tb.replaceChildren();
+  rows.forEach((r, i) => {
+    const tr = el("tr"), c1 = el("td"), link = /^https?:/.test(r.url || ""), a = el(link ? "a" : "span", null, r.company || "Company not read");
+    if (link) { a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+    c1.append(a, el("div", "role", r.role || ""));
+    const c2 = el("td"), k = catOf(r); if (k) { const s = el("span", "cat " + CAT[k][0]); s.append(el("i", null, CAT[k][1]), document.createTextNode(k)); c2.append(s); }
+    const [cls, icon, label] = statusOf(r), st = el("span", "st " + cls), c3 = el("td"); if (cls !== "mute") st.append(el("i", null, icon)); st.append(document.createTextNode(label)); c3.append(st);
+    tr.append(el("td", "num", String(i + 1)), c1, el("td", "num", r.score ?? ""), c2, c3, el("td", "num hide-sm", fmt(r.applied_on || r.found_on)));
+    tr.style.cursor = "pointer"; tr.onclick = (e) => { if (e.target.tagName === "A") return; openId = openId === r.id ? null : r.id; jobs(apps); };
+    tb.append(tr);
+    if (openId === r.id) {
+      const dt = el("tr", "detail"), td = el("td"); td.colSpan = 6;
+      const put = (x) => x && td.append(el("div", null, x));
+      put(r.why); put(r.stage_note && r.stage + ": " + r.stage_note); put((r.missing || []).length ? "Not on your resume: " + r.missing.join(", ") : "");
+      put([r.location, r.years && "asks for " + r.years + "+ years", r.follow_up_on && "follow up " + fmt(r.follow_up_on), r.contact_name && "contact " + r.contact_name].filter(Boolean).join(" · "));
+      put(!r.why && r.notes); if (!td.childNodes.length) put("No details."); dt.append(td); tb.append(dt);
+    }
+  });
+  if (!rows.length) { const tr = el("tr"), td = el("td", "role", "Nothing here right now."); td.colSpan = 6; tr.append(td); tb.append(tr); }
+  $("count").textContent = "Click a job to see why it got its score.";
 }
-document.querySelectorAll("th[data-k]").forEach((th) => th.onclick = () => { const k = th.dataset.k; sortDir = sortK === k ? -sortDir : (k === "company" ? 1 : -1); sortK = k; render(); });
-["q", "fStatus", "fFamily", "fCountry"].forEach((id) => $(id).addEventListener("input", () => DATA && render()));
+["q", "fCat", "fCountry"].forEach((id) => $(id).addEventListener("input", () => DATA && render()));
 
 function tip(ev, value, label) { const t = $("tip"); t.replaceChildren(el("b", null, value), el("span", null, label)); t.style.display = "block";
   t.style.left = Math.min(ev.clientX + 12, innerWidth - t.offsetWidth - 8) + "px"; t.style.top = (ev.clientY - t.offsetHeight - 10) + "px"; }
