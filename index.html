@@ -114,6 +114,7 @@ main > section.row2 { margin-top: 12px; }
   <p class="meta">Private dashboard. Enter your access key.</p>
   <form id="gateForm"><input id="keyIn" type="password" autocomplete="current-password" placeholder="Access key" aria-label="Access key"><button class="btn" type="submit">Open</button></form>
   <div class="err" id="gateErr"></div>
+  <p class="meta">No key? <a href="?demo">See a demo with made-up jobs</a>.</p>
 </div>
 
 <main id="app" class="hidden">
@@ -154,7 +155,9 @@ main > section.row2 { margin-top: 12px; }
 </main>
 <div id="tip" role="status"></div>
 
+<script src="demo.js"></script>
 <script>
+const DEMO_ON = new URLSearchParams(location.search).has("demo");   // made-up jobs, no key, no data service
 const API = "https://ommejkuxbkamhbaxyflp.supabase.co/functions/v1/jobs-dashboard";
 const KEY = "jobdash.key";
 const $ = (id) => document.getElementById(id);
@@ -181,7 +184,7 @@ const REGIONS = {
   all: { name: "All", when: "everything", has: null },
 };
 const hour = new Date().getHours();
-let region = hour >= 4 && hour < 17 ? "ie" : "in";      // opens on the region being applied to now
+let region = DEMO_ON ? "all" : hour >= 4 && hour < 17 ? "ie" : "in";      // opens on the region being applied to now
 const inRegion = (r) => !REGIONS[region].has || REGIONS[region].has.includes(r.country);
 const jobDay = (() => { const t = new Date(Date.now() - 4 * 36e5); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); })();   // a job day ends at 04:00
 let DATA = null;
@@ -193,6 +196,7 @@ let DATA = null;
 })();
 
 async function load() {
+  if (DEMO_ON) { DATA = window.DEMO(); $("lock").classList.add("hidden"); $("refresh").classList.add("hidden"); $("gate").classList.add("hidden"); $("app").classList.remove("hidden"); render(); $("synced").textContent = "Every company and job here is made up"; return; }
   const key = localStorage.getItem(KEY);
   if (!key) return showGate("");
   try {
